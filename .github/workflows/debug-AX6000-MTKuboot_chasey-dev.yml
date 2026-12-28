@@ -101,24 +101,6 @@ jobs:
           chmod +x $DIY_P3_SH
           $GITHUB_WORKSPACE/$DIY_P3_SH
 
-      - name: Verify smartdns registered after revert
-        run: |
-          cd openwrt
-          set +e
-          echo "=== official Makefile restored? (should show rules.mk/BuildPackage) ==="
-          head -n 3 feeds/packages/net/smartdns/Makefile
-          grep -nE 'rules.mk|BuildPackage,smartdns' feeds/packages/net/smartdns/Makefile || echo "STILL upstream source - not restored"
-          echo "=== does official packaging define smartdns-ui subpackage? ==="
-          grep -nE 'Package/smartdns-ui|smartdns-ui' feeds/packages/net/smartdns/Makefile || echo "NO smartdns-ui in official packaging"
-          ./scripts/feeds update packages >/dev/null 2>&1
-          ./scripts/feeds install smartdns luci-app-smartdns >/dev/null 2>&1
-          make defconfig >/dev/null 2>&1
-          echo "=== smartdns / smartdns-ui now in kconfig? ==="
-          grep -rl 'PACKAGE_smartdns=' tmp/.config*.in 2>/dev/null || echo "STILL NOT IN KCONFIG"
-          echo "=== in .config after defconfig? ==="
-          grep -E 'CONFIG_PACKAGE_smartdns(-ui)?=' .config || echo "NOT in .config"
-          exit 0
-
       - name: Install feeds
         run: cd openwrt && ./scripts/feeds install -a
 
@@ -130,54 +112,11 @@ jobs:
           cd openwrt
           $GITHUB_WORKSPACE/$DIY_P2_SH
 
-      - name: Diagnose smartdns packages
-        run: |
-          cd openwrt
-          set +e
-          echo "=== smartdns / smartdns-ui in kconfig? ==="
-          grep -rl 'PACKAGE_smartdns' tmp/.config*.in 2>/dev/null || echo "smartdns NOT IN ANY KCONFIG"
-          echo "=== smartdns dirs anywhere ==="
-          find . -maxdepth 5 -type d \( -name 'smartdns' -o -name 'smartdns-ui' -o -name 'luci-app-smartdns' \) 2>/dev/null || true
-          echo "=== which feed provides smartdns ==="
-          ./scripts/feeds list 2>/dev/null | grep -i smartdns || echo "feeds list no smartdns"
-          echo "=== current .config smartdns lines ==="
-          grep -iE 'smartdns' .config || echo "NO smartdns lines in .config"
-          exit 0
-
-      - name: Diagnose smartdns not in kconfig
-        run: |
-          cd openwrt
-          set +e
-          echo "=== any smartdns under package/ top level? (duplicate check) ==="
-          ls -d package/*smartdns* 2>/dev/null || echo "NO smartdns in package/ top level"
-          echo "=== is feed symlink installed? ==="
-          ls -ld package/feeds/packages/smartdns 2>&1 || echo "package/feeds/packages/smartdns NOT LINKED"
-          echo "=== feed dir Makefile head ==="
-          head -n 25 feeds/packages/net/smartdns/Makefile
-          echo "=== BuildPackage lines in feed Makefile ==="
-          grep -nE 'define Package|BuildPackage|PKG_NAME' feeds/packages/net/smartdns/Makefile || echo "NO Package defs"
-          echo "=== where does smartdns-ui come from? ==="
-          grep -rn 'Package/smartdns-ui\|smartdns_ui\|smartdns-ui' feeds/packages/net/smartdns/Makefile | head -n 20 || echo "smartdns-ui NOT defined in this Makefile"
-          echo "=== force scan single pkg ==="
-          make -n package/feeds/packages/smartdns/compile 2>&1 | head -n 15 || echo "TARGET NOT RECOGNIZED"
-          exit 0 
-
       # 【关键修复】Node.js 必须在 make download 之前就绪
       - name: Setup Node.js 22
         uses: actions/setup-node@v7
         with:
           node-version: '22'
-
-      - name: Verify Node.js version
-        run: |
-          echo "Node version: $(node -v)"
-          echo "NPM version: $(npm -v)"
-          # SmartDNS WebUI 硬性要求 >= 22.13.0
-          NODE_VER=$(node -v | sed 's/v//' | cut -d. -f1)
-          if [ "$NODE_VER" -lt 22 ]; then
-            echo "::error::Node.js version must be >= 22 for SmartDNS WebUI"
-            exit 1
-          fi
 
       - name: Download package
         id: package
