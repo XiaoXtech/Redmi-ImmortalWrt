@@ -101,6 +101,24 @@ jobs:
           chmod +x $DIY_P3_SH
           $GITHUB_WORKSPACE/$DIY_P3_SH
 
+      - name: Verify smartdns registered after revert
+        run: |
+          cd openwrt
+          set +e
+          echo "=== official Makefile restored? (should show rules.mk/BuildPackage) ==="
+          head -n 3 feeds/packages/net/smartdns/Makefile
+          grep -nE 'rules.mk|BuildPackage,smartdns' feeds/packages/net/smartdns/Makefile || echo "STILL upstream source - not restored"
+          echo "=== does official packaging define smartdns-ui subpackage? ==="
+          grep -nE 'Package/smartdns-ui|smartdns-ui' feeds/packages/net/smartdns/Makefile || echo "NO smartdns-ui in official packaging"
+          ./scripts/feeds update packages >/dev/null 2>&1
+          ./scripts/feeds install smartdns luci-app-smartdns >/dev/null 2>&1
+          make defconfig >/dev/null 2>&1
+          echo "=== smartdns / smartdns-ui now in kconfig? ==="
+          grep -rl 'PACKAGE_smartdns=' tmp/.config*.in 2>/dev/null || echo "STILL NOT IN KCONFIG"
+          echo "=== in .config after defconfig? ==="
+          grep -E 'CONFIG_PACKAGE_smartdns(-ui)?=' .config || echo "NOT in .config"
+          exit 0
+
       - name: Install feeds
         run: cd openwrt && ./scripts/feeds install -a
 
