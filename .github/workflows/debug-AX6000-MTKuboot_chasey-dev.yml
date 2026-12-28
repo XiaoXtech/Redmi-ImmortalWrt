@@ -126,6 +126,24 @@ jobs:
           grep -iE 'smartdns' .config || echo "NO smartdns lines in .config"
           exit 0
 
+      - name: Diagnose smartdns not in kconfig
+        run: |
+          cd openwrt
+          set +e
+          echo "=== any smartdns under package/ top level? (duplicate check) ==="
+          ls -d package/*smartdns* 2>/dev/null || echo "NO smartdns in package/ top level"
+          echo "=== is feed symlink installed? ==="
+          ls -ld package/feeds/packages/smartdns 2>&1 || echo "package/feeds/packages/smartdns NOT LINKED"
+          echo "=== feed dir Makefile head ==="
+          head -n 25 feeds/packages/net/smartdns/Makefile
+          echo "=== BuildPackage lines in feed Makefile ==="
+          grep -nE 'define Package|BuildPackage|PKG_NAME' feeds/packages/net/smartdns/Makefile || echo "NO Package defs"
+          echo "=== where does smartdns-ui come from? ==="
+          grep -rn 'Package/smartdns-ui\|smartdns_ui\|smartdns-ui' feeds/packages/net/smartdns/Makefile | head -n 20 || echo "smartdns-ui NOT defined in this Makefile"
+          echo "=== force scan single pkg ==="
+          make -n package/feeds/packages/smartdns/compile 2>&1 | head -n 15 || echo "TARGET NOT RECOGNIZED"
+          exit 0 
+
       # 【关键修复】Node.js 必须在 make download 之前就绪
       - name: Setup Node.js 22
         uses: actions/setup-node@v7
