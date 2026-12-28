@@ -8,9 +8,9 @@ env:
   REPO_BRANCH: 25.12
   FEEDS_CONF: feeds.conf.default
   CONFIG_FILE: immortalwrtARM/ax6000/ax6000-MTKuboot-25.12.config
-  DIY_P1_SH: immortalwrtARM/ax6000/diy1.sh
-  DIY_P2_SH: immortalwrtARM/ax6000/diy2.sh
-  DIY_P3_SH: immortalwrtARM/ax6000/diy3.sh
+  DIY_1_SH: immortalwrtARM/ax6000/diy1.sh
+  DIY_2_SH: immortalwrtARM/ax6000/diy2.sh
+  DIY_3_SH: immortalwrtARM/ax6000/diy3.sh
   UPLOAD_BIN_DIR: true
   UPLOAD_FIRMWARE: true
   TZ: Asia/Shanghai
@@ -89,17 +89,17 @@ jobs:
       - name: Load custom feeds
         run: |
           [ -e $FEEDS_CONF ] && mv $FEEDS_CONF openwrt/feeds.conf.default
-          chmod +x $DIY_P1_SH
+          chmod +x $DIY_1_SH
           cd openwrt
-          $GITHUB_WORKSPACE/$DIY_P1_SH
+          $GITHUB_WORKSPACE/$DIY_1_SH
 
       - name: Update feeds
         run: cd openwrt && ./scripts/feeds update -a
 
       - name: Replace to custom source
         run: |
-          chmod +x $DIY_P3_SH
-          $GITHUB_WORKSPACE/$DIY_P3_SH
+          chmod +x $DIY_3_SH
+          $GITHUB_WORKSPACE/$DIY_3_SH
 
       - name: Install feeds
         run: cd openwrt && ./scripts/feeds install -a
@@ -108,9 +108,9 @@ jobs:
         run: |
           [ -e files ] && mv files openwrt/files
           [ -e $CONFIG_FILE ] && mv $CONFIG_FILE openwrt/.config
-          chmod +x $DIY_P2_SH
+          chmod +x $DIY_2_SH
           cd openwrt
-          $GITHUB_WORKSPACE/$DIY_P2_SH
+          $GITHUB_WORKSPACE/$DIY_2_SH
 
       # 【关键修复】Node.js 必须在 make download 之前就绪
       - name: Setup Node.js 22
