@@ -112,17 +112,18 @@ jobs:
           cd openwrt
           $GITHUB_WORKSPACE/$DIY_P2_SH
 
-      - name: Verify fix registered
+      - name: Diagnose smartdns packages
         run: |
           cd openwrt
           set +e
-          echo "=== Makefile include line now ==="
-          grep -n 'luci.mk' package/luci-app-mwan4/Makefile
-          make defconfig 2>&1 | tail -n 3
-          echo "=== symbol in kconfig? ==="
-          grep -rl 'PACKAGE_luci-app-mwan4' tmp/.config*.in 2>/dev/null || echo "STILL NOT IN KCONFIG"
-          echo "=== symbol in .config? ==="
-          grep -E 'CONFIG_PACKAGE_luci-app-mwan4(=| is not set)' .config || echo "NOT IN .config"
+          echo "=== smartdns / smartdns-ui in kconfig? ==="
+          grep -rl 'PACKAGE_smartdns' tmp/.config*.in 2>/dev/null || echo "smartdns NOT IN ANY KCONFIG"
+          echo "=== smartdns dirs anywhere ==="
+          find . -maxdepth 5 -type d \( -name 'smartdns' -o -name 'smartdns-ui' -o -name 'luci-app-smartdns' \) 2>/dev/null || true
+          echo "=== which feed provides smartdns ==="
+          ./scripts/feeds list 2>/dev/null | grep -i smartdns || echo "feeds list no smartdns"
+          echo "=== current .config smartdns lines ==="
+          grep -iE 'smartdns' .config || echo "NO smartdns lines in .config"
           exit 0
 
       # 【关键修复】Node.js 必须在 make download 之前就绪
