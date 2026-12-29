@@ -25,37 +25,29 @@ fi
 echo "=== diy3 运行目录: $(pwd) ==="
 
 # ---------- [1] smartdns 主程序 -> 上游 HEAD (git 模式) ----------
-S_UP='https://github.com/smartdns/smartdns'
-S_MK='feeds/packages/net/smartdns/Makefile'
+SM_URL='https://github.com/smartdns/smartdns'
+HEAD=$(git ls-remote "$SM_URL" HEAD | awk '{print $1}')
+[ -n "$HEAD" ] || { echo "取 HEAD 失败"; exit 1; }
 
-echo "=== [1] smartdns -> upstream HEAD (git 模式) ==="
-if [ ! -f "$S_MK" ] || ! grep -q 'BuildPackage,smartdns' "$S_MK"; then
-  echo "ERROR: $S_MK 不存在或打包配方缺失"
-  exit 1
-fi
+# 只改取源方式，不改 PKG_VERSION（保留配方原命名，避免 Release 前缀劈叉）
+sed -i \
+  -e '/^PKG_SOURCE_PROTO:=/d' \
+  -e '/^PKG_SOURCE_URL:=/d' \
+  -e '/^PKG_SOURCE_VERSION:=/d' \
+  -e '/^PKG_SOURCE_DATE:=/d' \
+  -e '/^PKG_MIRROR_HASH:=/d' \
+  -e '/^PKG_HASH:=/d' \
+  feeds/packages/net/smartdns/Makefile
 
-SD_HEAD=$(retry git ls-remote "$S_UP" HEAD | awk '{print $1}')
-if [ -z "${SD_HEAD:-}" ]; then
-  echo "WARN: 未取到主程序 HEAD sha, 本次主程序使用 feed 默认版本"
-else
-  NEWVER="$(date +%Y.%m.%d).$(printf %.7s "$SD_HEAD")"
-  DDATE="$(date +%F)"
-  awk -v sha="$SD_HEAD" -v ver="$NEWVER" -v ddate="$DDATE" -v up="$S_UP" '
-    /^PKG_VERSION:=/        { print "PKG_VERSION:=" ver; next }
-    /^PKG_SOURCE_URL:=/     { print "PKG_SOURCE_PROTO:=git"; print "PKG_SOURCE_URL:=" up; next }
-    /^PKG_HASH:=/           { print "PKG_SOURCE_VERSION:=" sha; print "PKG_SOURCE_DATE:=" ddate; print "PKG_MIRROR_HASH:=skip"; next }
-    /^PKG_SOURCE_VERSION:=/ { print "PKG_SOURCE_VERSION:=" sha; next }
-    /^PKG_MIRROR_HASH:=/    { print "PKG_MIRROR_HASH:=skip"; next }
-    { print }
-  ' "$S_MK" > "$S_MK.new" && mv "$S_MK.new" "$S_MK"
-  grep -q '^PKG_MIRROR_HASH:=' "$S_MK" || echo 'PKG_MIRROR_HASH:=skip' >> "$S_MK"
-  echo "OK: HEAD sha = $SD_HEAD"
-fi
-echo "--- 主程序改后的 PKG_* 行 ---"
-grep -nE '^PKG_(VERSION|RELEASE|SOURCE|HASH|MIRROR)' "$S_MK" || true
-grep -q 'BuildPackage,smartdns-ui' "$S_MK" \
-  && echo "smartdns-ui: present (INCLUDE_smartdns_ui=y 可保留)" \
-  || echo "WARN: 未见 smartdns-ui 子包"
+# 在 PKG_RELEASE 行之后插入 git 取源（紧跟版本块，合法位置）
+sed -i "/^PKG_RELEASE:=/a PKG_SOURCE_PROTO:=git\nPKG_SOURCE_URL:=$SM_URL\nPKG_SOURCE_VERSION:=$HEAD\nPKG_MIRROR_HASH:=skip" \
+  feeds/packages/net/smartdns/Makefile
+
+# 关键：清掉旧的 dl 缓存，否则会用旧 tar 名骗过校验
+rm -f dl/smartdns-*.tar.gz
+
+echo "smartdns HEAD = $HEAD  (PKG_VERSION 保持配方原值)"
+grep -nE 'PKG_(VERSION|RELEASE|SOURCE|HASH|MIRROR)' feeds/packages/net/smartdns/Makefile
 
 # ---------- [2] luci-app-smartdns -> 上游 master 最新 (宽松定位 + 原位覆盖) ----------
 L_UP='https://github.com/smartdns/luci-app-smartdns'
