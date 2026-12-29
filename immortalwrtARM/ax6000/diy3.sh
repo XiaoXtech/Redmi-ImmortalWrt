@@ -36,6 +36,7 @@ sed -i \
   -e '/^PKG_SOURCE_VERSION:=/d' \
   -e '/^PKG_SOURCE_DATE:=/d' \
   -e '/^PKG_MIRROR_HASH:=/d' \
+  -e '/^PKG_BUILD_DIR:=/d' \
   -e '/^PKG_HASH:=/d' \
   feeds/packages/net/smartdns/Makefile
 
