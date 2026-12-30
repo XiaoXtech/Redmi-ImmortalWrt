@@ -53,7 +53,7 @@ grep -nE 'PKG_(VERSION|RELEASE|SOURCE|HASH|MIRROR)' feeds/packages/net/smartdns/
 # 清掉 smartdns 的旧构建产物与旧下载包，强制重新解包
 rm -rf build_dir/target-*/smartdns-*
 rm -f dl/smartdns-*.tar.gz
-rm -f staging_dir/target-*/stamp.*/**/smartdns* 2>/dev/null || true
+rm -f staging_dir/target-*/stamp/.*smartdns*
 
 # ---------- [2] luci-app-smartdns -> 上游 master 最新 (宽松定位 + 原位覆盖) ----------
 L_UP='https://github.com/smartdns/luci-app-smartdns'
