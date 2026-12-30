@@ -69,13 +69,7 @@ jobs:
           # 【修复3】添加 --depth 1 浅克隆,与 checkout 保持一致,避免全量克隆拖慢进度
           git clone --depth 1 $REPO_URL -b $REPO_BRANCH openwrt
           ln -sf /workdir/openwrt $GITHUB_WORKSPACE/openwrt
-          # 1) 看下载到的 tar 顶层到底是什么
-          tar -tzf dl/smartdns-48.5.tar.gz | head -30
-          # 2) 看 f63f22d 到底属于哪个仓
-          git ls-remote https://github.com/smartdns/smartdns       HEAD
-          git ls-remote https://github.com/smartdns/smartdns-webui HEAD
-          # 3) 看有没有全局 URL 重写把 github 指到别处
-          git config --global --list | grep -i -E 'insteadof|url\.'
+
 
       - name: Shallow submodule update
         working-directory: /workdir/openwrt
@@ -147,10 +141,16 @@ jobs:
             echo "status=success" >> $GITHUB_OUTPUT
           else
             echo "status=failure" >> $GITHUB_OUTPUT
-            # 【诊断】smartdns 解包结构排查：确认 src 是否存在、是否被多套一层目录
             echo "===== 诊断 smartdns build_dir 结构 ====="
             ls -la build_dir/target-*/smartdns-48.5/ 2>/dev/null || echo "smartdns-48.5 目录不存在"
             find build_dir/target-*/smartdns-48.5 -maxdepth 2 -type d 2>/dev/null | head -50
+            echo "===== tar 顶层内容 ====="
+            tar -tzf dl/smartdns-48.5.tar.gz 2>/dev/null | head -30 || echo "dl 里无 smartdns-48.5.tar.gz"
+            echo "===== 仓库 HEAD 对照 ====="
+            git ls-remote https://github.com/smartdns/smartdns HEAD
+            git ls-remote https://github.com/smartdns/smartdns-webui HEAD
+            echo "===== 全局 URL 重写 ====="
+            git config --global --list | grep -i -E 'insteadof|url\.' || echo "无 insteadOf/url 重写"
             echo "===== 诊断结束 ====="
             exit 1
           fi
