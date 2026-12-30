@@ -140,6 +140,11 @@ jobs:
             echo "status=success" >> $GITHUB_OUTPUT
           else
             echo "status=failure" >> $GITHUB_OUTPUT
+            # 【诊断】smartdns 解包结构排查：确认 src 是否存在、是否被多套一层目录
+            echo "===== 诊断 smartdns build_dir 结构 ====="
+            ls -la build_dir/target-*/smartdns-48.5/ 2>/dev/null || echo "smartdns-48.5 目录不存在"
+            find build_dir/target-*/smartdns-48.5 -maxdepth 2 -type d 2>/dev/null | head -50
+            echo "===== 诊断结束 ====="
             exit 1
           fi
           # 【修复5】修复 DEVICE_NAME 提取：使用 head -n1 确保只取第一行,避免多行导致 $GITHUB_ENV 格式错误
