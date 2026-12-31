@@ -55,9 +55,9 @@ echo "=== diy3 运行目录: $(pwd) ==="
 # rm -f dl/smartdns-*.tar.gz
 # rm -f staging_dir/target-*/stamp/.*smartdns*
 
-# # ---------- [2] luci-app-smartdns -> 上游 master 最新 (宽松定位 + 原位覆盖) ----------
-# L_UP='https://github.com/smartdns/luci-app-smartdns'
-# LBRANCH='master'
+# ---------- [2] luci-app-smartdns -> 上游 master 最新 (宽松定位 + 原位覆盖) ----------
+L_UP='https://github.com/smartdns/luci-app-smartdns'
+LBRANCH='master'
 
 echo "=== [2] luci-app-smartdns -> upstream $LBRANCH 最新 ==="
 
