@@ -113,6 +113,16 @@ jobs:
           cd openwrt
           $GITHUB_WORKSPACE/$DIY_2_SH
 
+      - name: Check smartdns recipes
+        run: |
+          cd openwrt
+          echo "===== [1] 官方主程序配方是否含 ui 子包 ====="
+          grep -nE "smartdns-ui|smartdns_ui|plugin/smartdns-ui|rust/host" \
+            feeds/packages/net/smartdns/Makefile || echo "官方配方无 ui 相关内容"
+          echo "===== [3] 界面包 ui 开关依赖 ====="
+          grep -rnE "INCLUDE_smartdns_ui|smartdns-ui" \
+            feeds/luci/applications/luci-app-smartdns/Makefile || echo "界面包无 ui 开关"
+
       # 【关键修复】Node.js 必须在 make download 之前就绪
       - name: Setup Node.js 22
         uses: actions/setup-node@v7
@@ -127,7 +137,10 @@ jobs:
           make download -j$(nproc) V=s || make download -j1 V=s
           find dl -size -1024c -exec ls -l {} \;
           find dl -size -1024c -exec rm -f {} \;
-  
+          echo "===== [2] 48.5 tar 内 src/plugin 结构 ====="
+          tar -tzf dl/smartdns-48.5.tar.gz 2>/dev/null | head -400 > /tmp/tarlist.txt || true
+          grep -E "smartdns-Release48.5/(src|plugin)/" /tmp/tarlist.txt | head -20 || echo "未找到 src/plugin 条目，或 dl 里无 smartdns-48.5.tar.gz"
+
       - name: Compile the firmware
         id: compile
         run: |
