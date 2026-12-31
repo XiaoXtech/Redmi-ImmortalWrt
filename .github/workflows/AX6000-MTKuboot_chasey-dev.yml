@@ -18,7 +18,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-22.04
-    timeout-minutes: 210
+    timeout-minutes: 360
 
     steps:
       - name: Checkout
@@ -113,10 +113,10 @@ jobs:
           $GITHUB_WORKSPACE/$DIY_2_SH
 
       # 【关键修复】Node.js 必须在 make download 之前就绪
-      - name: Setup Node.js 22
+      - name: Setup Node.js 24
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '24'
 
       - name: Download package
         id: package
