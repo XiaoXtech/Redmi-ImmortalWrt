@@ -25,39 +25,39 @@ fi
 echo "=== diy3 运行目录: $(pwd) ==="
 
 # ---------- [1] smartdns 主程序 -> 上游 HEAD (git 模式) ----------
-SM_URL='https://github.com/smartdns/smartdns'
-HEAD=$(git ls-remote "$SM_URL" HEAD | awk '{print $1}')
-[ -n "$HEAD" ] || { echo "取 HEAD 失败"; exit 1; }
+# SM_URL='https://github.com/smartdns/smartdns'
+# HEAD=$(git ls-remote "$SM_URL" HEAD | awk '{print $1}')
+# [ -n "$HEAD" ] || { echo "取 HEAD 失败"; exit 1; }
 
-# 只改取源方式，不改 PKG_VERSION（保留配方原命名，避免 Release 前缀劈叉）
-sed -i \
-  -e '/^PKG_SOURCE_PROTO:=/d' \
-  -e '/^PKG_SOURCE_URL:=/d' \
-  -e '/^PKG_SOURCE_VERSION:=/d' \
-  -e '/^PKG_SOURCE_DATE:=/d' \
-  -e '/^PKG_MIRROR_HASH:=/d' \
-  -e '/^PKG_BUILD_DIR:=/d' \
-  -e '/^PKG_HASH:=/d' \
-  feeds/packages/net/smartdns/Makefile
+# # 只改取源方式，不改 PKG_VERSION（保留配方原命名，避免 Release 前缀劈叉）
+# sed -i \
+#   -e '/^PKG_SOURCE_PROTO:=/d' \
+#   -e '/^PKG_SOURCE_URL:=/d' \
+#   -e '/^PKG_SOURCE_VERSION:=/d' \
+#   -e '/^PKG_SOURCE_DATE:=/d' \
+#   -e '/^PKG_MIRROR_HASH:=/d' \
+#   -e '/^PKG_BUILD_DIR:=/d' \
+#   -e '/^PKG_HASH:=/d' \
+#   feeds/packages/net/smartdns/Makefile
 
-# 在 PKG_RELEASE 行之后插入 git 取源（紧跟版本块，合法位置）
-sed -i "/^PKG_RELEASE:=/a PKG_SOURCE_PROTO:=git\nPKG_SOURCE_URL:=$SM_URL\nPKG_SOURCE_VERSION:=$HEAD\nPKG_MIRROR_HASH:=skip" \
-  feeds/packages/net/smartdns/Makefile
+# # 在 PKG_RELEASE 行之后插入 git 取源（紧跟版本块，合法位置）
+# sed -i "/^PKG_RELEASE:=/a PKG_SOURCE_PROTO:=git\nPKG_SOURCE_URL:=$SM_URL\nPKG_SOURCE_VERSION:=$HEAD\nPKG_MIRROR_HASH:=skip" \
+#   feeds/packages/net/smartdns/Makefile
 
-# 关键：清掉旧的 dl 缓存，否则会用旧 tar 名骗过校验
-rm -f dl/smartdns-*.tar.gz
+# # 关键：清掉旧的 dl 缓存，否则会用旧 tar 名骗过校验
+# rm -f dl/smartdns-*.tar.gz
 
-echo "smartdns HEAD = $HEAD  (PKG_VERSION 保持配方原值)"
-grep -nE 'PKG_(VERSION|RELEASE|SOURCE|HASH|MIRROR)' feeds/packages/net/smartdns/Makefile
+# echo "smartdns HEAD = $HEAD  (PKG_VERSION 保持配方原值)"
+# grep -nE 'PKG_(VERSION|RELEASE|SOURCE|HASH|MIRROR)' feeds/packages/net/smartdns/Makefile
 
-# 清掉 smartdns 的旧构建产物与旧下载包，强制重新解包
-rm -rf build_dir/target-*/smartdns-*
-rm -f dl/smartdns-*.tar.gz
-rm -f staging_dir/target-*/stamp/.*smartdns*
+# # 清掉 smartdns 的旧构建产物与旧下载包，强制重新解包
+# rm -rf build_dir/target-*/smartdns-*
+# rm -f dl/smartdns-*.tar.gz
+# rm -f staging_dir/target-*/stamp/.*smartdns*
 
-# ---------- [2] luci-app-smartdns -> 上游 master 最新 (宽松定位 + 原位覆盖) ----------
-L_UP='https://github.com/smartdns/luci-app-smartdns'
-LBRANCH='master'
+# # ---------- [2] luci-app-smartdns -> 上游 master 最新 (宽松定位 + 原位覆盖) ----------
+# L_UP='https://github.com/smartdns/luci-app-smartdns'
+# LBRANCH='master'
 
 echo "=== [2] luci-app-smartdns -> upstream $LBRANCH 最新 ==="
 
