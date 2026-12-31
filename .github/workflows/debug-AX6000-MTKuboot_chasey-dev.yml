@@ -137,9 +137,15 @@ jobs:
           make download -j$(nproc) V=s || make download -j1 V=s
           find dl -size -1024c -exec ls -l {} \;
           find dl -size -1024c -exec rm -f {} \;
-          echo "===== [2] 48.5 tar 内 src/plugin 结构 ====="
-          tar -tzf dl/smartdns-48.5.tar.gz 2>/dev/null | head -400 > /tmp/tarlist.txt || true
-          grep -E "smartdns-Release48.5/(src|plugin)/" /tmp/tarlist.txt | head -20 || echo "未找到 src/plugin 条目，或 dl 里无 smartdns-48.5.tar.gz"
+          echo "===== [2] smartdns tar 内 src/plugin 结构 ====="
+          for f in dl/smartdns-*.tar.gz; do
+            [ -f "$f" ] || continue
+            echo "--- $f ---"
+            tar -tzf "$f" 2>/dev/null | head -400 > /tmp/tarlist.txt || true
+            grep -E "/(src|plugin)/" /tmp/tarlist.txt | head -20 \
+
+              || echo "该 tar 未见 src/plugin 条目"
+          done
 
       - name: Compile the firmware
         id: compile
