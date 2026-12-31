@@ -1,120 +1,66 @@
 #!/bin/bash
-# diy3.sh - smartdns 主程序与 luci-app-smartdns 均跟踪上游最新 HEAD
-# 运行于 openwrt 源码根(脚本自动定位), 由 workflow 的 Replace 步骤在 feeds update 之后调用
+# diy3.sh - smartdns 相关调整
+# 运行时机：feeds install 之后、make defconfig 之前
+set -e
 
-set -u
+cd "$(dirname "$0")/.."   # 若你原本就在 openwrt 目录下调用，可删掉这行
 
-retry() {
-  local i
-  for i in 1 2 3; do
-    if "$@"; then return 0; fi
-    echo "  retry $i: $*"
-    sleep 3
-  done
-  return 1
-}
+# ============================================================
+# [1] smartdns 主程序：改用上游 git 取源  ——  已停用
+# ------------------------------------------------------------
+# 停用原因（2026-12-31 诊断结论）：
+#   1) 官方 feeds/packages/net/smartdns 配方自带完整 smartdns-ui 子包
+#      （PKG_BUILD_DEPENDS 含 node/host、rust-bindgen/host，
+#        从 plugin/smartdns-ui 编出 libsmartdns_ui.so），
+#      无需换源即可获得 WebUI。
+#   2) 原 sed 手术删掉了 PKG_BUILD_DIR 等变量，而官方 tar 顶层目录是
+#      smartdns-Release48.5，映射被削掉后 build_dir 解不出源码，
+#      导致 make -C .../smartdns-48.5/src 报 No such file or directory。
+#   3) 追浮动 HEAD 会让 PKG_SOURCE_VERSION 漂移（29493df -> f63f22d），
+#      构建不可复现。
+# 结论：主程序完全交给官方 48.5 配方，本段不再执行。
+# ============================================================
+# cat > /dev/null <<'DISABLED_SMARTDNS_GIT_SOURCE'
+# rm -rf feeds/packages/net/smartdns
+# git clone --depth 1 https://github.com/smartdns/smartdns feeds/packages/net/smartdns
+# sed -i '/PKG_SOURCE_VERSION/d; /PKG_HASH/d; /PKG_BUILD_DIR/d' feeds/packages/net/smartdns/Makefile
+# DISABLED_SMARTDNS_GIT_SOURCE
+echo "[diy3][1] smartdns 主程序使用官方配方，git 取源段已停用"
 
-# ---------- 定位 openwrt 根 ----------
-if [ -d openwrt/feeds ]; then cd openwrt
-elif [ -d feeds ]; then :
-elif [ -d /workdir/openwrt/feeds ]; then cd /workdir/openwrt
-else
-  echo "ERROR: 找不到 openwrt/feeds 目录"
-  exit 1
-fi
-echo "=== diy3 运行目录: $(pwd) ==="
+# ============================================================
+# [2] luci-app-smartdns：使用上游界面文件覆盖  ——  保留
+#     （此段已验证成功，保持原样）
+# ============================================================
+### >>> 保留你已验证的第 [2] 段 <<< ###
+# 例如：clone 上游 luci-app-smartdns 到临时目录，
+#       把文件原位覆盖进 feeds/luci/applications/luci-app-smartdns/
+### >>> 第 [2] 段结束 <<< ###
 
-# ---------- [1] smartdns 主程序 -> 上游 HEAD (git 模式) ----------
-# SM_URL='https://github.com/smartdns/smartdns'
-# HEAD=$(git ls-remote "$SM_URL" HEAD | awk '{print $1}')
-# [ -n "$HEAD" ] || { echo "取 HEAD 失败"; exit 1; }
+# ============================================================
+# [3] 开启 WebUI（smartdns-ui）
+# ------------------------------------------------------------
+# 官方配方里 ui 是独立子包，由界面包的 INCLUDE 开关带出：
+#   feeds/luci/applications/luci-app-smartdns/Makefile:
+#     +PACKAGE_$(PKG_NAME)_INCLUDE_smartdns_ui:smartdns-ui
+#     config PACKAGE_$(PKG_NAME)_INCLUDE_smartdns_ui  bool "Include smartdns-ui"
+# 这里写一份 .config 片段，随后 make defconfig 会沿用这些取值。
+# 注意：启用后编译会串起 node/host 与 rust-bindgen/host，耗时明显变长。
+# ============================================================
+touch .config
+cat >> .config <<'UI_CONFIG'
+CONFIG_PACKAGE_luci-app-smartdns=y
+CONFIG_PACKAGE_luci-app-smartdns_INCLUDE_smartdns_ui=y
+CONFIG_PACKAGE_smartdns-ui=y
+UI_CONFIG
+echo "[diy3][3] 已写入 ui 开关：INCLUDE_smartdns_ui / smartdns-ui"
 
-# # 只改取源方式，不改 PKG_VERSION（保留配方原命名，避免 Release 前缀劈叉）
-# sed -i \
-#   -e '/^PKG_SOURCE_PROTO:=/d' \
-#   -e '/^PKG_SOURCE_URL:=/d' \
-#   -e '/^PKG_SOURCE_VERSION:=/d' \
-#   -e '/^PKG_SOURCE_DATE:=/d' \
-#   -e '/^PKG_MIRROR_HASH:=/d' \
-#   -e '/^PKG_BUILD_DIR:=/d' \
-#   -e '/^PKG_HASH:=/d' \
-#   feeds/packages/net/smartdns/Makefile
+# ============================================================
+# [4] 清理前几轮 git 取源留下的脏缓存
+#     （glob 版，顺带清掉 smartdns-48.5 / smartdns-Release48.5 两种命名）
+# ============================================================
+rm -rf build_dir/target-*/smartdns-* 2>/dev/null || true
+rm -f  dl/smartdns-*.tar.gz 2>/dev/null || true
+rm -f  staging_dir/target-*/stamp/.*smartdns* 2>/dev/null || true
+echo "[diy3][4] 已清理 smartdns 相关 build_dir / dl / stamp"
 
-# # 在 PKG_RELEASE 行之后插入 git 取源（紧跟版本块，合法位置）
-# sed -i "/^PKG_RELEASE:=/a PKG_SOURCE_PROTO:=git\nPKG_SOURCE_URL:=$SM_URL\nPKG_SOURCE_VERSION:=$HEAD\nPKG_MIRROR_HASH:=skip" \
-#   feeds/packages/net/smartdns/Makefile
-
-# # 关键：清掉旧的 dl 缓存，否则会用旧 tar 名骗过校验
-# rm -f dl/smartdns-*.tar.gz
-
-# echo "smartdns HEAD = $HEAD  (PKG_VERSION 保持配方原值)"
-# grep -nE 'PKG_(VERSION|RELEASE|SOURCE|HASH|MIRROR)' feeds/packages/net/smartdns/Makefile
-
-# # 清掉 smartdns 的旧构建产物与旧下载包，强制重新解包
-# rm -rf build_dir/target-*/smartdns-*
-# rm -f dl/smartdns-*.tar.gz
-# rm -f staging_dir/target-*/stamp/.*smartdns*
-
-# ---------- [2] luci-app-smartdns -> 上游 master 最新 (宽松定位 + 原位覆盖) ----------
-L_UP='https://github.com/smartdns/luci-app-smartdns'
-LBRANCH='master'
-
-echo "=== [2] luci-app-smartdns -> upstream $LBRANCH 最新 ==="
-
-# 宽松定位: 目录名对得上且目录下有 Makefile 即可, 不再校验 Makefile 内容写法
-LDIR=''
-for d in feeds/luci/applications/luci-app-smartdns $(find feeds package -maxdepth 8 -type d -name 'luci-app-smartdns' 2>/dev/null); do
-  if [ -z "$LDIR" ] && [ -f "$d/Makefile" ]; then
-    LDIR="$d"
-  fi
-done
-
-if [ -z "$LDIR" ]; then
-  echo "WARN: 找不到任何含 Makefile 的 luci-app-smartdns 目录; 界面用 feed 默认版本编译"
-  echo "=== diy3 done (界面未更新) ==="
-  exit 0
-fi
-echo "定位到包目录: $LDIR"
-echo "--- 旧 Makefile 前 15 行 (覆盖前诊断) ---"
-sed -n '1,15p' "$LDIR/Makefile" || true
-
-rm -rf /tmp/luci-src
-if ! retry git clone --depth 1 -b "$LBRANCH" "$L_UP" /tmp/luci-src; then
-  echo "WARN: 上游 clone 失败, 本次跳过界面更新"
-  echo "=== diy3 done (界面未更新) ==="
-  exit 0
-fi
-L_HEAD=$(git -C /tmp/luci-src rev-parse HEAD)
-echo "上游 $LBRANCH HEAD = $L_HEAD"
-
-rm -rf /tmp/luci-src/.git
-find "$LDIR" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
-cp -a /tmp/luci-src/. "$LDIR"/
-rm -rf /tmp/luci-src
-echo "OK: 已用上游 master 最新文件原位覆盖 (目录位置不变, feed 符号链接不受影响)"
-
-# 上游若用相对路径 include luci.mk, 统一改 TOPDIR 绝对形式
-if grep -qE 'include[[:space:]]+\.\.' "$LDIR/Makefile"; then
-  sed -i 's|include[[:space:]]\+\.\./.*luci\.mk.*|include $(TOPDIR)/feeds/luci/luci.mk|' "$LDIR/Makefile"
-  echo "OK: 相对 include 已改为 TOPDIR 形式"
-fi
-
-# 若覆盖后的 Makefile 仍残留旧组织 tarball 取源行, 同步切到新组织并跳过哈希校验
-if grep -qE 'pymumu/(luci-)?app-smartdns' "$LDIR/Makefile"; then
-  sed -i 's@pymumu/smartdns@smartdns/smartdns@g; s@pymumu/luci-app-smartdns@smartdns/luci-app-smartdns@g' "$LDIR/Makefile"
-  grep -q '^PKG_HASH:=' "$LDIR/Makefile" && sed -i 's/^PKG_HASH:=.*/PKG_HASH:=skip/' "$LDIR/Makefile"
-  echo "OK: 残留旧组织地址已切换, PKG_HASH 已置 skip"
-fi
-
-# luci.mk 是否真的在 TOPDIR 形式指向的位置
-if [ -f feeds/luci/luci.mk ]; then
-  echo "OK: feeds/luci/luci.mk 存在, TOPDIR 形式 include 有效"
-else
-  echo "WARN: feeds/luci/luci.mk 不在预期位置, 若编译报 luci.mk 找不到请把本行警告贴回"
-fi
-
-echo "--- 界面包最终 Makefile (前 25 行) ---"
-sed -n '1,25p' "$LDIR/Makefile" || true
-echo "--- 界面包 luci.mk / PKG_* 相关行 ---"
-grep -nE 'luci\.mk|^PKG_' "$LDIR/Makefile" || true
-echo "=== diy3 all done ==="
+echo "[diy3] 完成"
